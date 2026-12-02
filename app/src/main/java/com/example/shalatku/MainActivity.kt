@@ -25,6 +25,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.shalatku.ui.theme.ShalatkuTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -83,12 +87,9 @@ fun ShalatkuApp(viewModel: SalatkuViewModel = viewModel()) {
                 onSelectDay = viewModel::selectDay,
                 modifier = contentModifier
             )
-            1 -> TrackerScreen(
-                prayers = currentPrayers,
-                doneCount = uiState.doneCount,
-                donePrayers = uiState.donePrayers,
-                onToggle = viewModel::togglePrayer,
-                onClear = viewModel::clearPrayers,
+            1 -> TrackerTabWithDetail(
+                viewModel = viewModel,
+                uiState = uiState,
                 modifier = contentModifier
             )
             2 -> TasbihScreen(
@@ -102,4 +103,50 @@ fun ShalatkuApp(viewModel: SalatkuViewModel = viewModel()) {
             )
         }
     }
+}
+
+@Composable
+fun TrackerTabWithDetail(
+    viewModel: SalatkuViewModel,
+    uiState: SalatkuUiState,
+    modifier: Modifier = Modifier
+) {
+    val navController = rememberNavController()
+    val currentPrayers = if (uiState.prayerTimes is PrayerTimesUiState.Success) {
+        uiState.prayerTimes.times
+    } else {
+        samplePrayers
+    }
+    NavHost(
+        navController = navController,
+        startDestination = Home,
+        modifier = modifier) {
+        composable<Home> {
+            TrackerScreen(
+                prayers = currentPrayers,
+                donePrayers = uiState.donePrayers,
+                doneCount = uiState.doneCount,
+                onToggle = viewModel::togglePrayer,
+                onClear = viewModel::clearPrayers,
+                onPrayerClick = { name -> navController.navigate(PrayerDetail(name)) },
+                modifier = Modifier
+            )
+        }
+        composable<PrayerDetail> { backStackEntry ->
+            val route = backStackEntry.toRoute<PrayerDetail>()
+            PrayerDetailScreen(
+                prayer = getPrayerByName(uiState, route.name),
+                onBack = { navController.popBackStack() }
+            )
+        }
+    }
+}
+
+fun getPrayerByName(uiState: SalatkuUiState, name: String): Prayer? {
+    val currentPrayers = if (uiState.prayerTimes is PrayerTimesUiState.Success) {
+        uiState.prayerTimes.times
+    } else {
+        samplePrayers
+    }
+    return currentPrayers.find { it.name == name }
 }
